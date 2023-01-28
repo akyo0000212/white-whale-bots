@@ -2,7 +2,7 @@ import { fromBase64, fromUtf8 } from "@cosmjs/encoding";
 import { decodeTxRaw } from "@cosmjs/proto-signing";
 import { MsgExecuteContract } from "cosmjs-types/cosmwasm/wasm/v1/tx";
 
-import { Asset } from "../../types/core/asset";
+import { Asset, isWyndDaoNativeAsset } from "../../types/core/asset";
 import { isSendMessage, SendMessage } from "../../types/messages/sendmessages";
 import {
 	isAstroSwapOperationsMessages,
@@ -12,6 +12,7 @@ import {
 	isSwapOperationsMessage,
 	isTFMSwapOperationsMessage,
 	isWWSwapOperationsMessages,
+	isWyndDaoSwapOperationsMessages,
 	JunoSwapMessage,
 	JunoSwapOperationsMessage,
 	SwapMessage,
@@ -148,6 +149,29 @@ export function processMempool(mempool: Mempool): Array<MempoolTrade> {
 					}
 					if (isAstroSwapOperationsMessages(operationsMessage)) {
 						offerAsset = { amount: offerAmount, info: operationsMessage[0].astro_swap.offer_asset_info };
+						mempoolTrades.push({
+							contract: msgExecuteContract.contract,
+							message: containedMsg,
+							offer_asset: offerAsset,
+							txBytes: txBytes,
+						});
+					}
+					if (isWyndDaoSwapOperationsMessages(operationsMessage)) {
+						if (isWyndDaoNativeAsset(operationsMessage[0].wyndex_swap.offer_asset_info)) {
+							offerAsset = {
+								amount: offerAmount,
+								info: {
+									native_token: { denom: operationsMessage[0].wyndex_swap.offer_asset_info.native },
+								},
+							};
+						} else {
+							offerAsset = {
+								amount: offerAmount,
+								info: {
+									token: { contract_addr: operationsMessage[0].wyndex_swap.offer_asset_info.token },
+								},
+							};
+						}
 						mempoolTrades.push({
 							contract: msgExecuteContract.contract,
 							message: containedMsg,

@@ -7,16 +7,25 @@ import {
 	isSwapOperationsMessage,
 	isTFMSwapOperationsMessage,
 	isWWSwapOperationsMessages,
+	isWyndDaoSwapOperationsMessages,
 } from "../messages/swapmessages";
-import { Asset, AssetInfo, isMatchingAssetInfos } from "./asset";
+import { Asset, AssetInfo, isMatchingAssetInfos, isWyndDaoNativeAsset } from "./asset";
 import { MempoolTrade } from "./mempool";
 import { Uint128 } from "./uint128";
 
+export enum AmmDexName {
+	junoswap = "junoswap",
+	default = "default",
+	wyndex = "wyndex",
+}
+export enum ClobDexName {
+	injective = "injective",
+}
 export interface Pool {
 	/**
 	 * The two assets that can be swapped between in the pool.
 	 */
-	assets: [Asset, Asset];
+	assets: Array<Asset>;
 	/**
 	 * The total amount of LP tokens that exist.
 	 */
@@ -26,7 +35,7 @@ export interface Pool {
 	 */
 	address: string;
 
-	type: string;
+	dexname: AmmDexName;
 	inputfee: number;
 	outputfee: number;
 	factoryAddress: string;
@@ -168,6 +177,24 @@ export function applyMempoolTradesOnPools(pools: Array<Pool>, mempoolTrades: Arr
 							operation.astro_swap.offer_asset_info,
 							operation.astro_swap.ask_asset_info,
 						);
+						if (currentPool !== undefined) {
+							applyTradeOnPool(currentPool, offerAsset);
+							const [outGivenInNext, offerAssetInfoNext] = outGivenIn(currentPool, offerAsset);
+							offerAsset = { amount: String(outGivenInNext), info: offerAssetInfoNext };
+						}
+					}
+				}
+				if (isWyndDaoSwapOperationsMessages(operations)) {
+					// astropoart router
+
+					for (const operation of operations) {
+						const offerAssetInfo = isWyndDaoNativeAsset(operation.wyndex_swap.offer_asset_info)
+							? { native_token: { denom: operation.wyndex_swap.offer_asset_info.native } }
+							: { token: { contract_addr: operation.wyndex_swap.offer_asset_info.token } };
+						const askAssetInfo = isWyndDaoNativeAsset(operation.wyndex_swap.ask_asset_info)
+							? { native_token: { denom: operation.wyndex_swap.ask_asset_info.native } }
+							: { token: { contract_addr: operation.wyndex_swap.ask_asset_info.token } };
+						const currentPool = findPoolByInfos(poolsFromThisRouter, offerAssetInfo, askAssetInfo);
 						if (currentPool !== undefined) {
 							applyTradeOnPool(currentPool, offerAsset);
 							const [outGivenInNext, offerAssetInfoNext] = outGivenIn(currentPool, offerAsset);
