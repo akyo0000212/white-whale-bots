@@ -148,9 +148,7 @@ export class NoMempoolLoop {
 		this.paths = out;
 	}
 
-	/**
-	 *
-	 * Removes the CD Paths if CD iteration number of path + Cooldownblocks <= this.iterations
+	/** Removes the CD Paths if CD iteration number of path + Cooldownblocks <= this.iterations
 	 * ADDS the path from pathlibary to this.paths.
 	 */
 	public unCDPaths() {
